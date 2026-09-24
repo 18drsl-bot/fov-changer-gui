@@ -1,0 +1,122 @@
+--// FOV GUI (Universal, Improved)
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FOVGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = PlayerGui
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 140)
+frame.Position = UDim2.new(0, 20, 0, 200)
+frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = screenGui
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "FOV Changer"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 20
+title.Parent = frame
+
+-- TextBox
+local fovBox = Instance.new("TextBox")
+fovBox.Size = UDim2.new(1, -20, 0, 40)
+fovBox.Position = UDim2.new(0, 10, 0, 40)
+fovBox.PlaceholderText = "Enter FOV (e.g., 70)"
+fovBox.Text = ""
+fovBox.TextSize = 18
+fovBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+fovBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovBox.BorderSizePixel = 0
+fovBox.Parent = frame
+
+-- Apply Button
+local applyButton = Instance.new("TextButton")
+applyButton.Size = UDim2.new(1, -20, 0, 35)
+applyButton.Position = UDim2.new(0, 10, 0, 90)
+applyButton.Text = "Apply FOV"
+applyButton.TextSize = 18
+applyButton.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+applyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+applyButton.BorderSizePixel = 0
+applyButton.Parent = frame
+
+-- Apply FOV Logic
+applyButton.MouseButton1Click:Connect(function()
+    local cam = workspace.CurrentCamera
+    local newFOV = tonumber(fovBox.Text)
+
+    if not newFOV then
+        fovBox.Text = ""
+        fovBox.PlaceholderText = "Invalid number!"
+        return
+    end
+
+    -- Clamp FOV to safe range
+    newFOV = math.clamp(newFOV, 1, 300)
+
+    cam.FieldOfView = newFOV
+end)
+
+----------------------------------------------------------------
+-- DRAGGING SYSTEM (Works on ALL devices)
+----------------------------------------------------------------
+local dragging = false
+local dragStart
+local startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    frame.Position = UDim2.new(
+        startPos.X.Scale,
+        startPos.X.Offset + delta.X,
+        startPos.Y.Scale,
+        startPos.Y.Offset + delta.Y
+    )
+end
+
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+frame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        if dragging then
+            update(input)
+        end
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+
+        update(input)
+    end
+end)
