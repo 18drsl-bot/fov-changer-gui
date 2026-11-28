@@ -1,15 +1,47 @@
---// FOV GUI (Universal, Improved)
+--// FOV GUI (Universal, Improved) -- CoreGui version
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
+----------------------------------------------------------------
+-- Resolve the "main core" parent (gethui → CoreGui → PlayerGui)
+----------------------------------------------------------------
+local function resolveCoreParent()
+	-- 1) Exploit-friendly: gethui() puts us in a protected container
+	if typeof(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and hui then return hui end
+	end
+	-- 2) Standard CoreGui (may be protected in some games)
+	local ok, coreGui = pcall(function() return game:GetService("CoreGui") end)
+	if ok and coreGui then
+		local canParent = pcall(function()
+			local probe = Instance.new("Folder")
+			probe.Parent = coreGui
+			probe:Destroy()
+		end)
+		if canParent then return coreGui end
+	end
+	-- 3) Fallback
+	return PlayerGui
+end
+
+local coreParent = resolveCoreParent()
+
+-- Clean up a previous run
+local oldGui = coreParent:FindFirstChild("FOVGui")
+if oldGui then oldGui:Destroy() end
+
+----------------------------------------------------------------
 -- ScreenGui
+----------------------------------------------------------------
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "FOVGui"
 screenGui.ResetOnSpawn = false
-screenGui.Parent = PlayerGui
+screenGui.IgnoreGuiInset = false
+screenGui.Parent = coreParent
 
 -- Main Frame
 local frame = Instance.new("Frame")
@@ -55,19 +87,17 @@ applyButton.Parent = frame
 
 -- Apply FOV Logic
 applyButton.MouseButton1Click:Connect(function()
-    local cam = workspace.CurrentCamera
-    local newFOV = tonumber(fovBox.Text)
+	local cam = workspace.CurrentCamera
+	local newFOV = tonumber(fovBox.Text)
 
-    if not newFOV then
-        fovBox.Text = ""
-        fovBox.PlaceholderText = "Invalid number!"
-        return
-    end
+	if not newFOV then
+		fovBox.Text = ""
+		fovBox.PlaceholderText = "Invalid number!"
+		return
+	end
 
-    -- Clamp FOV to safe range
-    newFOV = math.clamp(newFOV, 1, 300)
-
-    cam.FieldOfView = newFOV
+	newFOV = math.clamp(newFOV, 1, 300)
+	cam.FieldOfView = newFOV
 end)
 
 ----------------------------------------------------------------
@@ -78,45 +108,45 @@ local dragStart
 local startPos
 
 local function update(input)
-    local delta = input.Position - dragStart
-    frame.Position = UDim2.new(
-        startPos.X.Scale,
-        startPos.X.Offset + delta.X,
-        startPos.Y.Scale,
-        startPos.Y.Offset + delta.Y
-    )
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
 end
 
 frame.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
 
-        dragging = true
-        dragStart = input.Position
-        startPos = frame.Position
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
 
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
-    end
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
 end)
 
 frame.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch then
 
-        if dragging then
-            update(input)
-        end
-    end
+		if dragging then
+			update(input)
+		end
+	end
 end)
 
 UIS.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch) then
 
-        update(input)
-    end
+		update(input)
+	end
 end)
